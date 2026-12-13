@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in · SavePulse</title>
+<meta name="description" content="Log in to your SavePulse donor account with a one-time code sent to your email.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%233A0711'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='10' fill='none' stroke='%23FFFFFF' stroke-width='4' transform='rotate(-24 32 32)'/%3E%3Cpath d='M32 16C32 16 21 29 21 36a11 11 0 0 0 22 0C43 29 32 16 32 16Z' fill='%23FF2B3E'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main>
+  <section class="phead">
+    <div class="wrap">
+      <p class="label">Donor login</p>
+      <h1>Welcome back.</h1>
+      <p class="lead">No password to remember. Enter the email you signed up with and we send you a 6-digit code.</p>
+    </div>
+  </section>
+
+  <section class="pbody">
+    <div class="wrap grid grid--2">
+      <div class="card">
+        <p class="label">Log in</p>
+        <h2>Your donor account</h2>
+        <form class="form" id="loginForm" novalidate>
+          <label class="field full"><span>Email you signed up with</span><input name="email" type="email" autocomplete="email" required></label>
+          <div class="form-actions"><button class="btn btn--red" type="submit">Send my code</button></div>
+        </form>
+
+        <!-- step 2: code -->
+        <form class="form" id="codeForm" hidden novalidate>
+          <p class="full" id="codeNote">We sent a 6-digit code to your email.</p>
+          <label class="field full"><span>Code</span><input class="code-input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" required></label>
+          <div class="form-actions"><button class="btn btn--red" type="submit">Verify and continue</button>
+            <button class="linkbtn" type="button" data-resend>Send a new code</button>
+            <button class="linkbtn" type="button" data-back>Use another email</button></div>
+        </form>
+        <p class="auth-switch" id="switch">New here? <a href="/join">Become a donor</a></p>
+      </div>
+
+      <aside class="card card--maroon">
+        <p class="label">Once you're in</p>
+        <h2>Everything in one account.</h2>
+        <ul class="ticks">
+          <li>See when you can give again.</li>
+          <li>Book a slot at a blood bank or camp.</li>
+          <li>Answer requests from people near you.</li>
+          <li>Download a certificate for every donation.</li>
+        </ul>
+        <p class="muted small">Lost access to your email? Write to the blood bank where you last donated and they can update it for you.</p>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import { $, api, bindForm, chrome, codeStep, formMsg, safeNext } from '/js/app.js';
+
+const next = safeNext('/account');
+const donor = await chrome();
+if (donor) location.replace(next);
+
+const login = $('#loginForm');
+const toCode = codeStep($('#codeForm'), { next, onBack: () => { login.hidden = false; $('#switch').hidden = false; } });
+const q = new URLSearchParams(location.search);
+if (q.get('email')) login.email.value = q.get('email');
+if (q.get('exists')) formMsg(login, 'You already have an account with this email. Log in instead.', true);
+
+bindForm(login, async (data) => {
+  const r = await api('auth?action=login', data);
+  login.hidden = true; $('#switch').hidden = true; toCode(r);
+});
+</script>
+</body>
+</html>

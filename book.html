@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book a slot · SavePulse</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%233A0711'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='10' fill='none' stroke='%23FFFFFF' stroke-width='4' transform='rotate(-24 32 32)'/%3E%3Cpath d='M32 16C32 16 21 29 21 36a11 11 0 0 0 22 0C43 29 32 16 32 16Z' fill='%23FF2B3E'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main></main>
+
+<template id="tpl">
+<div class="card">
+    <p class="label">Your booking</p>
+    <div id="bookings"></div>
+  </div>
+  <div class="card section-gap">
+    <p class="label">Book a slot</p>
+    <h2>Give at a blood bank or camp</h2>
+    <p class="muted small">Your city comes first. One upcoming booking at a time.</p>
+    <ul class="list" id="slotList"></ul>
+  </div>
+</template>
+
+<script type="module">
+import { $, api, esc, fmtDate, fmtWhen, toast } from '/js/app.js';
+import { accountPage } from '/js/account.js';
+
+const reload = await accountPage({ label: 'Book a slot', title: () => 'Book a slot.',
+  sub: (D) => D.eligibility.can_give ? 'You can give now. Pick a time near you; it takes about ten minutes.' : `You can give again from ${fmtDate(D.eligibility.next_date)}.`,
+  tpl: '#tpl', render(D) {
+  const e = D.eligibility;
+  $('#bookings').innerHTML = D.bookings.length ? `<ul class="list">${D.bookings.map((b) => `
+    <li><div><h3>${esc(b.place)}</h3><p class="meta">${esc(fmtWhen(b.starts_at))} · ${esc(b.address || b.city)}</p></div>
+    <button class="btn btn--sm btn--danger" data-cancel="${b.id}">Cancel</button></li>`).join('')}</ul>
+    <p class="small muted">Eat a proper meal, drink water and bring a photo ID.</p>`
+    : `<h2>No slot booked</h2><p class="muted">${e.can_give ? 'Pick a time below. It takes about ten minutes.' : 'You can book a slot from ' + fmtDate(e.next_date) + '.'}</p>`;
+  $('#slotList').innerHTML = D.slots.length ? D.slots.map((s) => `
+    <li><div><h3>${esc(s.place)} <span class="pill">${esc(s.kind)}</span></h3><p class="meta">${esc(fmtWhen(s.starts_at))} · ${esc(s.address ? s.address + ', ' : '')}${esc(s.city)} · ${s.spots_left} spot${s.spots_left == 1 ? '' : 's'} left</p></div>
+    <button class="btn btn--sm btn--ink" data-book="${s.id}" ${D.bookings.length ? 'disabled title="Cancel your booking first"' : ''}>Book</button></li>`).join('')
+    : '<li><p class="empty" style="width:100%">No open slots yet. New dates are added every week.</p></li>';
+} });
+
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-book],[data-cancel]');
+  if (!b) return;
+  b.disabled = true;
+  try {
+    if (b.dataset.book) { await api('donor?action=book', { slot_id: +b.dataset.book }); toast('Booked. Confirmation sent to your email.'); }
+    if (b.dataset.cancel) { if (!confirm('Cancel this booking?')) { b.disabled = false; return; } await api('donor?action=cancel', { booking_id: +b.dataset.cancel }); toast('Booking cancelled.'); }
+    await reload();
+  } catch (e) { toast(e.message, true); b.disabled = false; }
+});
+</script>
+</body>
+</html>

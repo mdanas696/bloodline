@@ -1,0 +1,9 @@
+node_modules
+.data
+.env.local
+dev-server.mjs
+tests
+.DS_Store
+.env.example
+SETUP.md
+.claude

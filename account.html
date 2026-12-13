@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My account · SavePulse</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%233A0711'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='10' fill='none' stroke='%23FFFFFF' stroke-width='4' transform='rotate(-24 32 32)'/%3E%3Cpath d='M32 16C32 16 21 29 21 36a11 11 0 0 0 22 0C43 29 32 16 32 16Z' fill='%23FF2B3E'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main></main>
+
+<template id="tpl">
+<div class="grid grid--2">
+    <div class="card">
+      <p class="label">Next donation</p>
+      <div class="elig section-gap"><div class="elig__ring" id="ring"></div><div><h2 id="eligTitle"></h2><p class="muted" id="eligSub"></p></div></div>
+      <div class="stats section-gap">
+        <div class="stat"><b id="sDon">0</b><span>donations</span></div>
+        <div class="stat"><b id="sUnits">0</b><span>units given</span></div>
+        <div class="stat"><b id="sLives">0</b><span>lives helped, up to</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <p class="label">Your booking</p>
+      <div id="booking"></div>
+    </div>
+  </div>
+  <div class="grid grid--3 section-gap">
+    <a class="card jump" href="/help-requests"><p class="label">Requests near you</p><h2 id="jReq">&nbsp;</h2><p class="muted small">People whose blood group can take yours.</p><p class="jump__go">Open requests →</p></a>
+    <a class="card jump" href="/history"><p class="label">History</p><h2 id="jHist">&nbsp;</h2><p class="muted small">Every donation with a certificate.</p><p class="jump__go">See history →</p></a>
+    <a class="card jump" href="/profile"><p class="label">Profile</p><h2 id="jProf">&nbsp;</h2><p class="muted small">Your details, alerts and log out.</p><p class="jump__go">Edit profile →</p></a>
+  </div>
+</template>
+
+<script type="module">
+import { $, esc, fmtDate, fmtWhen, daysUntil } from '/js/app.js';
+import { accountPage } from '/js/account.js';
+
+// old links like /account#slots go to the new pages
+const OLD = { '#slots': '/book', '#requests': '/help-requests', '#settings': '/profile', '#history': '/history' };
+if (OLD[location.hash]) location.replace(OLD[location.hash]);
+
+await accountPage({ label: 'My account', tpl: '#tpl', render(D) {
+  const e = D.eligibility;
+  if (e.can_give) {
+    $('#ring').style.setProperty('--p', 100); $('#ring').textContent = 'Ready';
+    $('#eligTitle').textContent = 'You can give now';
+    $('#eligSub').textContent = e.last_donation ? `Your last donation was on ${fmtDate(e.last_donation)}.` : 'Book a slot for your first donation.';
+  } else {
+    const left = daysUntil(e.next_date);
+    $('#ring').style.setProperty('--p', Math.round(100 * (1 - left / e.gap_days)));
+    $('#ring').textContent = left + 'd';
+    $('#eligTitle').textContent = `Back in ${left} day${left === 1 ? '' : 's'}`;
+    $('#eligSub').textContent = `You can give again from ${fmtDate(e.next_date)}. Your body is rebuilding what you gave.`;
+  }
+  $('#sDon').textContent = D.totals.donations; $('#sUnits').textContent = D.totals.units; $('#sLives').textContent = D.totals.lives;
+
+  const b = D.bookings[0];
+  $('#booking').innerHTML = b
+    ? `<h2>${esc(b.place)}</h2><p class="muted">${esc(fmtWhen(b.starts_at))} · ${esc(b.address || b.city)}</p>
+       <p class="small muted">Eat a proper meal, drink water and bring a photo ID.</p><a class="btn btn--line" href="/book">Manage booking</a>`
+    : `<h2>No slot booked</h2><p class="muted">${e.can_give ? 'Pick a time. It takes about ten minutes.' : 'You can book a slot from ' + fmtDate(e.next_date) + '.'}</p>
+       <a class="btn btn--red" href="/book">${e.can_give ? 'See open slots' : 'See upcoming slots'}</a>`;
+
+  const n = D.requests.length;
+  $('#jReq').textContent = n ? `${n} open now` : 'None right now';
+  $('#jHist').textContent = `${D.donations.length} donation${D.donations.length === 1 ? '' : 's'}`;
+  $('#jProf').textContent = D.donor.available ? 'Alerts on' : 'Alerts paused';
+} });
+</script>
+</body>
+</html>

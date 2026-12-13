@@ -1,0 +1,21 @@
+{
+  "name": "bloodline",
+  "private": true,
+  "type": "module",
+  "description": "SavePulse blood donation site: static front end + Vercel serverless API + Postgres",
+  "scripts": {
+    "dev": "node dev-server.mjs",
+    "test": "node tests/smoke.mjs",
+    "stress": "node tests/stress.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "nodemailer": "^10.6.4"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.2"
+  }
+}

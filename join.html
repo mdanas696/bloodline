@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Become a donor · SavePulse</title>
+<meta name="description" content="Join SavePulse in about forty seconds. We tell you when someone near you needs your blood group.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%233A0711'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='10' fill='none' stroke='%23FFFFFF' stroke-width='4' transform='rotate(-24 32 32)'/%3E%3Cpath d='M32 16C32 16 21 29 21 36a11 11 0 0 0 22 0C43 29 32 16 32 16Z' fill='%23FF2B3E'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main>
+  <section class="phead">
+    <div class="wrap">
+      <p class="label">Join SavePulse</p>
+      <h1>Forty seconds now. Ten minutes later.</h1>
+      <p class="lead">Sign up once. When a hospital near you needs your blood group, we email you, and you choose whether you can go.</p>
+    </div>
+  </section>
+
+  <section class="pbody">
+    <div class="wrap grid grid--2">
+      <div class="card">
+        <p class="label">New donor</p>
+        <h2>Create your donor account</h2>
+
+        <!-- step 1a: sign up -->
+        <form class="form" id="signupForm" novalidate>
+          <label class="field full"><span>Full name</span><input name="name" autocomplete="name" required maxlength="80"></label>
+          <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" required></label>
+          <label class="field"><span>Mobile number</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="98765 43210" required></label>
+          <label class="field"><span>City</span><input name="city" list="cities" autocomplete="address-level2" required maxlength="60"></label>
+          <label class="field"><span>Sex</span>
+            <select name="sex" required><option value="">Choose</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select>
+            <small>Sets how long you wait between donations.</small></label>
+          <label class="field"><span>Date of birth</span><input name="dob" type="date" required></label>
+          <label class="field"><span>Weight (kg)</span><input name="weight_kg" type="number" inputmode="numeric" min="20" max="250" required></label>
+          <fieldset class="field full" style="border:0;padding:0;margin:0"><legend style="font-size:14px;font-weight:500;margin-bottom:6px">Blood group</legend>
+            <div class="groups" id="groupPick"></div>
+            <small>Don't know it? It is on any lab report or old donor card. You can also ask the blood bank on your first visit.</small>
+          </fieldset>
+          <label class="check full"><input type="checkbox" name="consent"> <span>I agree that SavePulse keeps these details to match me with patients and blood banks, as the <a href="/privacy" target="_blank">privacy notice</a> explains. I can delete my account at any time.</span></label>
+          <label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+          <div class="form-actions"><button class="btn btn--red" type="submit">Send my code</button><span class="small muted">We email you a 6-digit code to check it's you.</span></div>
+        </form>
+
+
+        <!-- step 2: code -->
+        <form class="form" id="codeForm" hidden novalidate>
+          <p class="full" id="codeNote">We sent a 6-digit code to your email.</p>
+          <label class="field full"><span>Code</span><input class="code-input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" required></label>
+          <div class="form-actions"><button class="btn btn--red" type="submit">Verify and continue</button>
+            <button class="linkbtn" type="button" data-resend>Send a new code</button>
+            <button class="linkbtn" type="button" data-back>Use another email</button></div>
+        </form>
+        <p class="auth-switch" id="switch">Already a donor? <a href="/login">Log in</a></p>
+      </div>
+
+      <aside class="card card--maroon">
+        <p class="label">Can I donate?</p>
+        <h2>Most healthy adults can.</h2>
+        <ul class="ticks">
+          <li>You are 18 to 65 years old.</li>
+          <li>You weigh at least 45 kg.</li>
+          <li>Your last donation was 90 days ago (men) or 120 days ago (women).</li>
+          <li>You feel well today, with no fever, cold or recent tattoo.</li>
+        </ul>
+        <p class="muted small">The blood bank checks your haemoglobin, blood pressure and weight before every donation and has the final say. Donating is free and takes about ten minutes.</p>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import { $, api, bindForm, chrome, cityList, codeStep, BLOOD_GROUPS } from '/js/app.js';
+
+if (location.hash === '#login') location.replace('/login');   // old links
+const donor = await chrome();
+if (donor) location.replace('/account');
+cityList();
+$('#groupPick').innerHTML = BLOOD_GROUPS.map((g) => `<label><input type="radio" name="blood_group" value="${g}"><span>${g}</span></label>`).join('');
+const dob = $('[name=dob]'); const t = new Date();
+dob.max = new Date(t.getFullYear() - 18, t.getMonth(), t.getDate()).toISOString().slice(0, 10);
+dob.min = new Date(t.getFullYear() - 66, t.getMonth(), t.getDate() + 1).toISOString().slice(0, 10);
+
+const signup = $('#signupForm');
+const toCode = codeStep($('#codeForm'), { next: '/account', onBack: () => { signup.hidden = false; $('#switch').hidden = false; } });
+
+bindForm(signup, async (data) => {
+  data.weight_kg = Number(data.weight_kg);
+  if (!data.blood_group) throw Object.assign(new Error('Pick your blood group.'), { data: {} });
+  if (!data.consent) throw Object.assign(new Error('Please tick the box to agree to the privacy notice.'), { data: { field: 'consent' } });
+  try { const r = await api('auth?action=register', data); signup.hidden = true; $('#switch').hidden = true; toCode(r); }
+  catch (e) { if (e.data?.login) { location.href = '/login?email=' + encodeURIComponent(data.email) + '&exists=1'; return; } throw e; }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profile · SavePulse</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%233A0711'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='10' fill='none' stroke='%23FFFFFF' stroke-width='4' transform='rotate(-24 32 32)'/%3E%3Cpath d='M32 16C32 16 21 29 21 36a11 11 0 0 0 22 0C43 29 32 16 32 16Z' fill='%23FF2B3E'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main></main>
+
+<template id="tpl">
+<div class="grid grid--2">
+    <div class="card">
+      <p class="label">Profile</p>
+      <h2>Your details</h2>
+      <label class="switch"><input type="checkbox" id="available"> <span>Available for alerts. Turn off while you're travelling or unwell.</span></label>
+      <form class="form" id="profileForm" novalidate>
+        <label class="field full"><span>Name</span><input name="name" maxlength="80"></label>
+        <label class="field"><span>Mobile</span><input name="phone" type="tel"></label>
+        <label class="field"><span>City</span><input name="city" list="cities" maxlength="60"></label>
+        <label class="field"><span>Weight (kg)</span><input name="weight_kg" type="number" min="20" max="250"></label>
+        <label class="field"><span>Email</span><input name="email_ro" disabled></label>
+        <div class="form-actions"><button class="btn btn--ink" type="submit">Save changes</button><button class="btn btn--line" type="button" id="logout">Log out</button></div>
+      </form>
+    </div>
+    <div class="card">
+      <p class="label">Danger zone</p>
+      <h2>Delete my account</h2>
+      <form class="form" id="deleteForm" novalidate>
+        <p class="full small muted">This removes your details, bookings and donation history from SavePulse for good. Type DELETE to confirm.</p>
+        <label class="field"><span>Type DELETE</span><input name="confirm" autocomplete="off"></label>
+        <div class="form-actions"><button class="btn btn--danger" type="submit">Delete forever</button></div>
+      </form>
+    </div>
+  </div>
+</template>
+
+<script type="module">
+import { $, api, bindForm, cityList, toast } from '/js/app.js';
+import { accountPage } from '/js/account.js';
+
+cityList();
+const reload = await accountPage({ label: 'Profile', title: () => 'Your profile.', sub: (D) => D.donor.email, tpl: '#tpl', render(D) {
+  const d = D.donor, f = $('#profileForm');
+  f.name.value = d.name; f.phone.value = d.phone.replace('+91', ''); f.city.value = d.city; f.weight_kg.value = d.weight_kg; f.email_ro.value = d.email;
+  $('#available').checked = d.available;
+} });
+
+if (!$('#profileForm')) throw new Error('profile not loaded');
+$('#available').addEventListener('change', async (ev) => {
+  try { await api('donor?action=update', { available: ev.target.checked }); toast(ev.target.checked ? 'Alerts on.' : 'Alerts paused.'); }
+  catch (e) { toast(e.message, true); ev.target.checked = !ev.target.checked; }
+});
+bindForm($('#profileForm'), async (data) => {
+  await api('donor?action=update', { name: data.name, phone: data.phone, city: data.city, weight_kg: Number(data.weight_kg) });
+  toast('Saved.'); await reload();
+});
+$('#logout').onclick = async (ev) => {
+  ev.currentTarget.disabled = true;
+  try { await api('auth?action=logout', {}); } catch { /* the cookie is cleared server-side when reachable; go home either way */ }
+  location.href = '/';
+};
+bindForm($('#deleteForm'), async (data) => {
+  await api('donor?action=delete', { confirm: data.confirm.trim() });
+  alert('Your account has been deleted.'); location.href = '/';
+});
+</script>
+</body>
+</html>

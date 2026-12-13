@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Requests near you · SavePulse</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%233A0711'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='10' fill='none' stroke='%23FFFFFF' stroke-width='4' transform='rotate(-24 32 32)'/%3E%3Cpath d='M32 16C32 16 21 29 21 36a11 11 0 0 0 22 0C43 29 32 16 32 16Z' fill='%23FF2B3E'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main></main>
+
+<template id="tpl">
+<div class="card">
+    <p class="label">Requests you can help</p>
+    <h2>People who can take your blood</h2>
+    <p class="muted small" id="reqNote"></p>
+    <ul class="list" id="reqList"></ul>
+  </div>
+</template>
+
+<script type="module">
+import { $, api, esc, fmtDate, ago, toast } from '/js/app.js';
+import { accountPage } from '/js/account.js';
+
+const reload = await accountPage({ label: 'Requests near you', title: () => 'Requests near you.',
+  sub: (D) => `Your ${D.donor.blood_group} blood can go to ${D.can_give_to.join(', ')} patients.`,
+  tpl: '#tpl', render(D) {
+  const d = D.donor, e = D.eligibility;
+  $('#reqNote').textContent = `Open requests for groups that can take ${d.blood_group} blood. Tap only if you can reach the hospital; the family sees your name and number.`;
+  $('#reqList').innerHTML = D.requests.length ? D.requests.map((r) => `
+    <li><div class="row"><span class="gtag">${esc(r.blood_group)}</span><div>
+      <h3>${esc(r.hospital)}, ${esc(r.city)}</h3>
+      <p class="meta"><span class="pill pill--${r.urgency}">${esc(r.urgency)}</span> ${r.units} unit${r.units > 1 ? 's' : ''} · ${r.needed_by ? 'by ' + fmtDate(r.needed_by) : 'as soon as possible'} · posted ${ago(r.created_at)}</p></div></div>
+      ${r.responded ? `<p class="reveal-box">You offered to help. Call ${esc(r.contact_name)} on <a href="tel:${esc(r.contact_phone)}"><b>${esc(r.contact_phone)}</b></a>.</p>`
+        : `<button class="btn btn--sm btn--red" data-help="${r.id}" ${e.can_give ? '' : 'disabled title="You can give again from ' + esc(fmtDate(e.next_date)) + '"'}>I can help</button>`}
+    </li>`).join('') : '<li><p class="empty" style="width:100%">No open requests for your group right now. We will email you when one comes in.</p></li>';
+} });
+
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-help]');
+  if (!b) return;
+  b.disabled = true;
+  try { const r = await api('donor?action=respond', { request_id: +b.dataset.help }); toast(`Thank you. Call ${r.contact_name} on ${r.contact_phone}.`); await reload(); }
+  catch (e) { toast(e.message, true); b.disabled = false; }
+});
+</script>
+</body>
+</html>
